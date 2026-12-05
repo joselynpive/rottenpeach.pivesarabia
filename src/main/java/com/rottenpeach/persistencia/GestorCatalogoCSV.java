@@ -12,6 +12,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.io.BufferedWriter;
+import java.io.FileWriter;
 /**
  *
  * Lee, valida y sincroniza las películas de catalogo_base.csv
@@ -240,4 +242,74 @@ public class GestorCatalogoCSV {
                 "Error en la línea " + numeroLinea + ": " + detalle
         );
     }
+    
+    
+    /**
+ * Exporta las películas activas a un reporte de texto legible.
+ *
+ * @param destino archivo de salida del reporte
+ * @param gestorPeliculas gestor que consulta peliculas.dat
+ * @throws IOException si el destino es null o ocurre un error al consultar
+ *         películas o escribir el reporte
+ */
+public void exportarReporteTexto(
+        File destino,
+        GestorPeliculasRAF gestorPeliculas
+) throws IOException {
+    if (destino == null) {
+        throw new IllegalArgumentException(
+                "El archivo de destino no puede ser null."
+        );
+    }
+    if (gestorPeliculas == null) {
+        throw new IllegalArgumentException(
+                "El gestor de películas no puede ser null."
+        );
+    }
+
+    List<Pelicula> peliculas = gestorPeliculas.listarActivas();
+
+    try (BufferedWriter escritor =
+            new BufferedWriter(new FileWriter(destino))) {
+        escritor.write("ROTTEN PEACH - CATALOGO DE PELICULAS");
+        escritor.newLine();
+        escritor.write("====================================");
+        escritor.newLine();
+        escritor.newLine();
+
+        for (Pelicula pelicula : peliculas) {
+            escritor.write("ID: " + pelicula.getId());
+            escritor.newLine();
+            escritor.write("Codigo: " + pelicula.getCodigoCatalogo());
+            escritor.newLine();
+            escritor.write("Titulo: " + pelicula.getTitulo());
+            escritor.newLine();
+            escritor.write("Director: " + pelicula.getDirector());
+            escritor.newLine();
+            escritor.write("Anio: " + pelicula.getAnio());
+            escritor.newLine();
+            escritor.write("Genero: " + pelicula.getGenero());
+            escritor.newLine();
+            escritor.write(
+                    "Calificacion promedio: "
+                    + pelicula.getCalificacionPromedio()
+            );
+            escritor.newLine();
+            escritor.write(
+                    "Vista: " + (pelicula.isVista() ? "Si" : "No")
+            );
+            escritor.newLine();
+            escritor.write(
+                    "Favorita: " + (pelicula.isFavorita() ? "Si" : "No")
+            );
+            escritor.newLine();
+            escritor.write("Poster: " + pelicula.getUrlPoster());
+            escritor.newLine();
+            escritor.write("Trailer: " + pelicula.getUrlTrailer());
+            escritor.newLine();
+            escritor.write("------------------------------------");
+            escritor.newLine();
+        }
+    }
+}
 }
