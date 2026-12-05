@@ -148,4 +148,23 @@ public class ValidadorRegex {
         Matcher matcher = patron.matcher(valor == null ? "" : valor);
         return matcher.matches();
     }
+    /**
+ * Comprueba que el texto no esté vacío y no exceda el límite indicado.
+ *
+ * @param valor texto que se va a comprobar
+ * @param longitudMaxima máximo de caracteres permitido
+ * @return {@code true} si el texto normalizado no está vacío y cabe en el límite
+ */
+public static boolean validarTextoObligatorio(
+        String valor,
+        int longitudMaxima
+) {
+    if (valor == null || longitudMaxima < 0) {
+        return false;
+    }
+
+    String normalizado = normalizarEspacios(valor);
+    return !normalizado.isEmpty()
+            && normalizado.length() <= longitudMaxima;
+}
 }
