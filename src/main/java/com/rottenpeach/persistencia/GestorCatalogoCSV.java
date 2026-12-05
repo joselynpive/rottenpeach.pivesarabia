@@ -6,14 +6,14 @@ package com.rottenpeach.persistencia;
 import com.rottenpeach.modelo.Pelicula;
 import com.rottenpeach.validacion.ValidadorRegex;
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.io.BufferedWriter;
-import java.io.FileWriter;
 /**
  *
  * Lee, valida y sincroniza las películas de catalogo_base.csv
@@ -22,59 +22,28 @@ import java.io.FileWriter;
  */
 public class GestorCatalogoCSV {
 
-    /**
+      /**
      * Recibe el avance de una importación del catálogo.
      */
     public interface ProgresoImportacion {
-
-        /**
-         * Informa cuántas películas se han procesado.
-         *
-         * @param procesadas cantidad procesada hasta el momento
-         * @param total cantidad total de películas válidas
-         */
         void actualizar(int procesadas, int total);
     }
 
-    /**
-     * Crea un gestor de importación y exportación CSV.
-     */
     public GestorCatalogoCSV() {
     }
 
     /**
      * Importa o actualiza las películas del CSV sin reportar progreso.
-     *
-     * @param archivoCsv archivo catalogo_base.csv
-     * @param gestorPeliculas gestor que escribe en peliculas.dat
-     * @return cantidad de filas procesadas
-     * @throws IOException si falla la lectura, validación o persistencia
-     * @throws IllegalArgumentException si el archivo o el gestor son null
      */
     public int importarYActualizar(
             File archivoCsv,
             GestorPeliculasRAF gestorPeliculas
     ) throws IOException {
-        return importarYActualizar(
-                archivoCsv,
-                gestorPeliculas,
-                null
-        );
+        return importarYActualizar(archivoCsv, gestorPeliculas, null);
     }
 
     /**
      * Importa o actualiza las películas del CSV e informa el avance.
-     *
-     * <p>Primero valida todas las filas. Si alguna no es válida, no comienza
-     * a modificar el archivo de películas. Después agrega las películas
-     * nuevas y actualiza los metadatos de las existentes.</p>
-     *
-     * @param archivoCsv archivo catalogo_base.csv
-     * @param gestorPeliculas gestor que escribe en peliculas.dat
-     * @param progreso receptor de actualizaciones; puede ser null
-     * @return cantidad de filas procesadas
-     * @throws IOException si falla la lectura, validación o persistencia
-     * @throws IllegalArgumentException si el archivo o el gestor son null
      */
     public int importarYActualizar(
             File archivoCsv,
@@ -114,9 +83,7 @@ public class GestorCatalogoCSV {
             }
         }
 
-        List<Pelicula> existentes =
-                gestorPeliculas.listarActivas();
-
+        List<Pelicula> existentes = gestorPeliculas.listarActivas();
         int total = importadas.size();
 
         if (progreso != null) {
@@ -155,11 +122,6 @@ public class GestorCatalogoCSV {
 
     /**
      * Exporta las películas activas a un reporte de texto legible.
-     *
-     * @param destino archivo de salida del reporte
-     * @param gestorPeliculas gestor que consulta peliculas.dat
-     * @throws IOException si falla la consulta de películas o la escritura
-     * @throws IllegalArgumentException si el destino o el gestor son null
      */
     public void exportarReporteTexto(
             File destino,
@@ -176,8 +138,7 @@ public class GestorCatalogoCSV {
             );
         }
 
-        List<Pelicula> peliculas =
-                gestorPeliculas.listarActivas();
+        List<Pelicula> peliculas = gestorPeliculas.listarActivas();
 
         try (BufferedWriter escritor =
                 new BufferedWriter(new FileWriter(destino))) {
@@ -190,9 +151,7 @@ public class GestorCatalogoCSV {
             for (Pelicula pelicula : peliculas) {
                 escritor.write("ID: " + pelicula.getId());
                 escritor.newLine();
-                escritor.write(
-                        "Codigo: " + pelicula.getCodigoCatalogo()
-                );
+                escritor.write("Codigo: " + pelicula.getCodigoCatalogo());
                 escritor.newLine();
                 escritor.write("Titulo: " + pelicula.getTitulo());
                 escritor.newLine();
@@ -226,12 +185,6 @@ public class GestorCatalogoCSV {
         }
     }
 
-    /**
-     * Comprueba si una línea es el encabezado del CSV.
-     *
-     * @param linea primera línea del archivo
-     * @return {@code true} si comienza con el encabezado de título
-     */
     private boolean esEncabezado(String linea) {
         String texto = linea
                 .replace("\uFEFF", "")
@@ -241,15 +194,6 @@ public class GestorCatalogoCSV {
         return texto.startsWith("titulo,");
     }
 
-    /**
-     * Valida una fila y la convierte en una entidad Pelicula.
-     *
-     * @param linea texto de la fila CSV
-     * @param numeroLinea número de línea para identificar errores
-     * @return película creada con los datos de la fila
-     * @throws IOException si la fila no tiene el formato esperado o algún campo
-     *         no cumple sus reglas de validación
-     */
     private Pelicula convertirFila(
             String linea,
             int numeroLinea
@@ -270,14 +214,11 @@ public class GestorCatalogoCSV {
 
         campos[0] = campos[0].replace("\uFEFF", "");
 
-        String titulo =
-                ValidadorRegex.normalizarEspacios(campos[0]);
-        String director =
-                ValidadorRegex.normalizarEspacios(campos[1]);
+        String titulo = ValidadorRegex.normalizarEspacios(campos[0]);
+        String director = ValidadorRegex.normalizarEspacios(campos[1]);
         String anioTexto = campos[2];
         String urlPoster = campos[3];
-        String genero =
-                ValidadorRegex.normalizarEspacios(campos[4]);
+        String genero = ValidadorRegex.normalizarEspacios(campos[4]);
         String urlTrailer = campos[5];
 
         if (!ValidadorRegex.validarTextoObligatorio(
@@ -303,12 +244,12 @@ public class GestorCatalogoCSV {
             );
         }
 
-        if (!ValidadorRegex.validarUrl(urlPoster)
-                || urlPoster.length()
-                > Pelicula.LONGITUD_URL_POSTER) {
+        if (!ValidadorRegex.validarRutaOUrlPoster(urlPoster)
+                || urlPoster.length() > Pelicula.LONGITUD_URL_POSTER) {
             throw errorFila(
                     numeroLinea,
-                    "URL del póster: debe ser HTTP/HTTPS y tener máximo "
+                    "Ruta del póster: debe ser HTTP/HTTPS o una ruta bajo "
+                    + "posters/ y tener máximo "
                     + Pelicula.LONGITUD_URL_POSTER + " caracteres."
             );
         }
@@ -322,8 +263,7 @@ public class GestorCatalogoCSV {
         }
 
         if (!ValidadorRegex.validarUrl(urlTrailer)
-                || urlTrailer.length()
-                > Pelicula.LONGITUD_URL_TRAILER) {
+                || urlTrailer.length() > Pelicula.LONGITUD_URL_TRAILER) {
             throw errorFila(
                     numeroLinea,
                     "URL del tráiler: debe ser HTTP/HTTPS y tener máximo "
@@ -342,13 +282,6 @@ public class GestorCatalogoCSV {
         );
     }
 
-    /**
-     * Busca una película con el mismo título y año.
-     *
-     * @param peliculas catálogo activo
-     * @param buscada película importada
-     * @return coincidencia encontrada o {@code null}
-     */
     private Pelicula buscarCoincidencia(
             List<Pelicula> peliculas,
             Pelicula buscada
@@ -356,8 +289,7 @@ public class GestorCatalogoCSV {
         for (Pelicula actual : peliculas) {
             boolean mismoTitulo = actual.getTitulo()
                     .equalsIgnoreCase(buscada.getTitulo());
-            boolean mismoAnio =
-                    actual.getAnio() == buscada.getAnio();
+            boolean mismoAnio = actual.getAnio() == buscada.getAnio();
 
             if (mismoTitulo && mismoAnio) {
                 return actual;
@@ -367,13 +299,6 @@ public class GestorCatalogoCSV {
         return null;
     }
 
-    /**
-     * Crea una excepción de importación que identifica la fila defectuosa.
-     *
-     * @param numeroLinea número de línea del CSV
-     * @param detalle explicación del error
-     * @return excepción con el número de línea y la causa
-     */
     private IOException errorFila(
             int numeroLinea,
             String detalle

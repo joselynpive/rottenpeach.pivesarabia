@@ -38,26 +38,35 @@ public class GestorResenasRAF {
      * @throws IllegalArgumentException si el archivo es {@code null}
      */
     public GestorResenasRAF(File archivo) throws IOException {
-        if (archivo == null) {
-            throw new IllegalArgumentException(
-                    "El archivo de reseñas no puede ser null."
-            );
-        }
+    if (archivo == null) {
+        throw new IllegalArgumentException(
+                "El archivo de reseñas no puede ser null."
+        );
+    }
 
-        this.archivo = archivo;
+    this.archivo = archivo;
 
-        File directorio = archivo.getAbsoluteFile().getParentFile();
-        if (directorio != null) {
-            directorio.mkdirs();
-        }
+    File directorio = archivo.getAbsoluteFile().getParentFile();
 
-        if (archivo.exists()
-                && archivo.length() % TAMANO_REGISTRO_BYTES != 0) {
-            throw new IOException(
-                    "resenas.dat tiene un tamaño incompatible con "
-                    + "los registros actuales."
-            );
-        }
+    if (directorio != null
+            && !directorio.exists()
+            && !directorio.mkdirs()) {
+        throw new IOException(
+                "No se pudo crear la carpeta de datos de reseñas."
+        );
+    }
+
+    try (RandomAccessFile raf =
+            new RandomAccessFile(archivo, "rw")) {
+        // Crea resenas.dat si todavía no existe.
+    }
+
+    if (archivo.length() % TAMANO_REGISTRO_BYTES != 0) {
+        throw new IOException(
+                "resenas.dat tiene un tamaño incompatible "
+                + "con los registros actuales."
+        );
+    }
     }
 
     /**

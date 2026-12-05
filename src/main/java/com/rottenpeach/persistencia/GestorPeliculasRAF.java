@@ -45,25 +45,35 @@ public class GestorPeliculasRAF {
      * @throws IllegalArgumentException si el archivo es {@code null}
      */
     public GestorPeliculasRAF(File archivo) throws IOException {
-        if (archivo == null) {
-            throw new IllegalArgumentException(
-                    "El archivo de películas no puede ser null."
-            );
-        }
+   if (archivo == null) {
+        throw new IllegalArgumentException(
+                "El archivo de películas no puede ser null."
+        );
+    }
 
-        this.archivo = archivo;
+    this.archivo = archivo;
 
-        File directorio = archivo.getAbsoluteFile().getParentFile();
-        if (directorio != null) {
-            directorio.mkdirs();
-        }
+    File directorio = archivo.getAbsoluteFile().getParentFile();
 
-        if (archivo.exists() && archivo.length() % TAMANO_REGISTRO_BYTES != 0) {
-            throw new IOException(
-                    "peliculas.dat tiene un tamaño incompatible con "
-                    + "los registros actuales."
-            );
-        }
+    if (directorio != null
+            && !directorio.exists()
+            && !directorio.mkdirs()) {
+        throw new IOException(
+                "No se pudo crear la carpeta de datos de películas."
+        );
+    }
+
+    try (RandomAccessFile raf =
+            new RandomAccessFile(archivo, "rw")) {
+        // Crea peliculas.dat si todavía no existe.
+    }
+
+    if (archivo.length() % TAMANO_REGISTRO_BYTES != 0) {
+        throw new IOException(
+                "peliculas.dat tiene un tamaño incompatible "
+                + "con los registros actuales."
+        );
+    }
     }
 
     /**
@@ -326,6 +336,8 @@ public class GestorPeliculasRAF {
 
         return pelicula;
     }
+    
+    
 
     /**
      * Escribe una cadena rellenada o truncada a una longitud fija.
@@ -397,4 +409,5 @@ public class GestorPeliculasRAF {
             );
         }
     }
+    
 }
