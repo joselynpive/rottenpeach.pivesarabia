@@ -21,23 +21,65 @@ import java.io.FileWriter;
  * @author Alex Pyve
  */
 public class GestorCatalogoCSV {
-    
+
     /**
-     * Importa las películas del CSV y agrega o actualiza sus datos en el RAF.
-     *
-     * <p>El archivo completo se valida antes de aplicar cambios, así una fila
-     * incorrecta no deja una importación parcialmente aplicada.</p>
+     * Recibe el avance de una importación del catálogo.
+     */
+    public interface ProgresoImportacion {
+
+        /**
+         * Informa cuántas películas se han procesado.
+         *
+         * @param procesadas cantidad procesada hasta el momento
+         * @param total cantidad total de películas válidas
+         */
+        void actualizar(int procesadas, int total);
+    }
+
+    /**
+     * Crea un gestor de importación y exportación CSV.
+     */
+    public GestorCatalogoCSV() {
+    }
+
+    /**
+     * Importa o actualiza las películas del CSV sin reportar progreso.
      *
      * @param archivoCsv archivo catalogo_base.csv
      * @param gestorPeliculas gestor que escribe en peliculas.dat
-     * @return cantidad de filas de película procesadas correctamente
-     * @throws IOException si no se puede leer el CSV, una fila no es válida
-     *         o falla la persistencia
+     * @return cantidad de filas procesadas
+     * @throws IOException si falla la lectura, validación o persistencia
      * @throws IllegalArgumentException si el archivo o el gestor son null
      */
     public int importarYActualizar(
             File archivoCsv,
             GestorPeliculasRAF gestorPeliculas
+    ) throws IOException {
+        return importarYActualizar(
+                archivoCsv,
+                gestorPeliculas,
+                null
+        );
+    }
+
+    /**
+     * Importa o actualiza las películas del CSV e informa el avance.
+     *
+     * <p>Primero valida todas las filas. Si alguna no es válida, no comienza
+     * a modificar el archivo de películas. Después agrega las películas
+     * nuevas y actualiza los metadatos de las existentes.</p>
+     *
+     * @param archivoCsv archivo catalogo_base.csv
+     * @param gestorPeliculas gestor que escribe en peliculas.dat
+     * @param progreso receptor de actualizaciones; puede ser null
+     * @return cantidad de filas procesadas
+     * @throws IOException si falla la lectura, validación o persistencia
+     * @throws IllegalArgumentException si el archivo o el gestor son null
+     */
+    public int importarYActualizar(
+            File archivoCsv,
+            GestorPeliculasRAF gestorPeliculas,
+            ProgresoImportacion progreso
     ) throws IOException {
         if (archivoCsv == null) {
             throw new IllegalArgumentException(
@@ -72,7 +114,15 @@ public class GestorCatalogoCSV {
             }
         }
 
-        List<Pelicula> existentes = gestorPeliculas.listarActivas();
+        List<Pelicula> existentes =
+                gestorPeliculas.listarActivas();
+
+        int total = importadas.size();
+
+        if (progreso != null) {
+            progreso.actualizar(0, total);
+        }
+
         int procesadas = 0;
 
         for (Pelicula importada : importadas) {
@@ -94,21 +144,100 @@ public class GestorCatalogoCSV {
             }
 
             procesadas++;
+
+            if (progreso != null) {
+                progreso.actualizar(procesadas, total);
+            }
         }
 
         return procesadas;
     }
 
     /**
-     * Comprueba si la primera línea es el encabezado esperado.
+     * Exporta las películas activas a un reporte de texto legible.
+     *
+     * @param destino archivo de salida del reporte
+     * @param gestorPeliculas gestor que consulta peliculas.dat
+     * @throws IOException si falla la consulta de películas o la escritura
+     * @throws IllegalArgumentException si el destino o el gestor son null
+     */
+    public void exportarReporteTexto(
+            File destino,
+            GestorPeliculasRAF gestorPeliculas
+    ) throws IOException {
+        if (destino == null) {
+            throw new IllegalArgumentException(
+                    "El archivo de destino no puede ser null."
+            );
+        }
+        if (gestorPeliculas == null) {
+            throw new IllegalArgumentException(
+                    "El gestor de películas no puede ser null."
+            );
+        }
+
+        List<Pelicula> peliculas =
+                gestorPeliculas.listarActivas();
+
+        try (BufferedWriter escritor =
+                new BufferedWriter(new FileWriter(destino))) {
+            escritor.write("ROTTEN PEACH - CATALOGO DE PELICULAS");
+            escritor.newLine();
+            escritor.write("====================================");
+            escritor.newLine();
+            escritor.newLine();
+
+            for (Pelicula pelicula : peliculas) {
+                escritor.write("ID: " + pelicula.getId());
+                escritor.newLine();
+                escritor.write(
+                        "Codigo: " + pelicula.getCodigoCatalogo()
+                );
+                escritor.newLine();
+                escritor.write("Titulo: " + pelicula.getTitulo());
+                escritor.newLine();
+                escritor.write("Director: " + pelicula.getDirector());
+                escritor.newLine();
+                escritor.write("Anio: " + pelicula.getAnio());
+                escritor.newLine();
+                escritor.write("Genero: " + pelicula.getGenero());
+                escritor.newLine();
+                escritor.write(
+                        "Calificacion promedio: "
+                        + pelicula.getCalificacionPromedio()
+                );
+                escritor.newLine();
+                escritor.write(
+                        "Vista: " + (pelicula.isVista() ? "Si" : "No")
+                );
+                escritor.newLine();
+                escritor.write(
+                        "Favorita: "
+                        + (pelicula.isFavorita() ? "Si" : "No")
+                );
+                escritor.newLine();
+                escritor.write("Poster: " + pelicula.getUrlPoster());
+                escritor.newLine();
+                escritor.write("Trailer: " + pelicula.getUrlTrailer());
+                escritor.newLine();
+                escritor.write("------------------------------------");
+                escritor.newLine();
+            }
+        }
+    }
+
+    /**
+     * Comprueba si una línea es el encabezado del CSV.
      *
      * @param linea primera línea del archivo
-     * @return {@code true} si comienza con el nombre de la primera columna
+     * @return {@code true} si comienza con el encabezado de título
      */
     private boolean esEncabezado(String linea) {
-        String texto = linea.replace("\uFEFF", "").trim().toLowerCase(
-                Locale.ROOT
-        );
+        String texto = linea
+                .replace("\uFEFF", "")
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
         return texto.startsWith("titulo,");
     }
 
@@ -121,8 +250,10 @@ public class GestorCatalogoCSV {
      * @throws IOException si la fila no tiene el formato esperado o algún campo
      *         no cumple sus reglas de validación
      */
-    private Pelicula convertirFila(String linea, int numeroLinea)
-            throws IOException {
+    private Pelicula convertirFila(
+            String linea,
+            int numeroLinea
+    ) throws IOException {
         String[] campos = linea.split(",", -1);
 
         if (campos.length != 6) {
@@ -139,11 +270,14 @@ public class GestorCatalogoCSV {
 
         campos[0] = campos[0].replace("\uFEFF", "");
 
-        String titulo = ValidadorRegex.normalizarEspacios(campos[0]);
-        String director = ValidadorRegex.normalizarEspacios(campos[1]);
+        String titulo =
+                ValidadorRegex.normalizarEspacios(campos[0]);
+        String director =
+                ValidadorRegex.normalizarEspacios(campos[1]);
         String anioTexto = campos[2];
         String urlPoster = campos[3];
-        String genero = ValidadorRegex.normalizarEspacios(campos[4]);
+        String genero =
+                ValidadorRegex.normalizarEspacios(campos[4]);
         String urlTrailer = campos[5];
 
         if (!ValidadorRegex.validarTextoObligatorio(
@@ -170,7 +304,8 @@ public class GestorCatalogoCSV {
         }
 
         if (!ValidadorRegex.validarUrl(urlPoster)
-                || urlPoster.length() > Pelicula.LONGITUD_URL_POSTER) {
+                || urlPoster.length()
+                > Pelicula.LONGITUD_URL_POSTER) {
             throw errorFila(
                     numeroLinea,
                     "URL del póster: debe ser HTTP/HTTPS y tener máximo "
@@ -187,7 +322,8 @@ public class GestorCatalogoCSV {
         }
 
         if (!ValidadorRegex.validarUrl(urlTrailer)
-                || urlTrailer.length() > Pelicula.LONGITUD_URL_TRAILER) {
+                || urlTrailer.length()
+                > Pelicula.LONGITUD_URL_TRAILER) {
             throw errorFila(
                     numeroLinea,
                     "URL del tráiler: debe ser HTTP/HTTPS y tener máximo "
@@ -220,7 +356,8 @@ public class GestorCatalogoCSV {
         for (Pelicula actual : peliculas) {
             boolean mismoTitulo = actual.getTitulo()
                     .equalsIgnoreCase(buscada.getTitulo());
-            boolean mismoAnio = actual.getAnio() == buscada.getAnio();
+            boolean mismoAnio =
+                    actual.getAnio() == buscada.getAnio();
 
             if (mismoTitulo && mismoAnio) {
                 return actual;
@@ -237,79 +374,12 @@ public class GestorCatalogoCSV {
      * @param detalle explicación del error
      * @return excepción con el número de línea y la causa
      */
-    private IOException errorFila(int numeroLinea, String detalle) {
+    private IOException errorFila(
+            int numeroLinea,
+            String detalle
+    ) {
         return new IOException(
                 "Error en la línea " + numeroLinea + ": " + detalle
         );
     }
-    
-    
-    /**
- * Exporta las películas activas a un reporte de texto legible.
- *
- * @param destino archivo de salida del reporte
- * @param gestorPeliculas gestor que consulta peliculas.dat
- * @throws IOException si el destino es null o ocurre un error al consultar
- *         películas o escribir el reporte
- */
-public void exportarReporteTexto(
-        File destino,
-        GestorPeliculasRAF gestorPeliculas
-) throws IOException {
-    if (destino == null) {
-        throw new IllegalArgumentException(
-                "El archivo de destino no puede ser null."
-        );
-    }
-    if (gestorPeliculas == null) {
-        throw new IllegalArgumentException(
-                "El gestor de películas no puede ser null."
-        );
-    }
-
-    List<Pelicula> peliculas = gestorPeliculas.listarActivas();
-
-    try (BufferedWriter escritor =
-            new BufferedWriter(new FileWriter(destino))) {
-        escritor.write("ROTTEN PEACH - CATALOGO DE PELICULAS");
-        escritor.newLine();
-        escritor.write("====================================");
-        escritor.newLine();
-        escritor.newLine();
-
-        for (Pelicula pelicula : peliculas) {
-            escritor.write("ID: " + pelicula.getId());
-            escritor.newLine();
-            escritor.write("Codigo: " + pelicula.getCodigoCatalogo());
-            escritor.newLine();
-            escritor.write("Titulo: " + pelicula.getTitulo());
-            escritor.newLine();
-            escritor.write("Director: " + pelicula.getDirector());
-            escritor.newLine();
-            escritor.write("Anio: " + pelicula.getAnio());
-            escritor.newLine();
-            escritor.write("Genero: " + pelicula.getGenero());
-            escritor.newLine();
-            escritor.write(
-                    "Calificacion promedio: "
-                    + pelicula.getCalificacionPromedio()
-            );
-            escritor.newLine();
-            escritor.write(
-                    "Vista: " + (pelicula.isVista() ? "Si" : "No")
-            );
-            escritor.newLine();
-            escritor.write(
-                    "Favorita: " + (pelicula.isFavorita() ? "Si" : "No")
-            );
-            escritor.newLine();
-            escritor.write("Poster: " + pelicula.getUrlPoster());
-            escritor.newLine();
-            escritor.write("Trailer: " + pelicula.getUrlTrailer());
-            escritor.newLine();
-            escritor.write("------------------------------------");
-            escritor.newLine();
-        }
-    }
-}
 }
