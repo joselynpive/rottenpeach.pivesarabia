@@ -3,6 +3,7 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package com.rottenpeach.vista;
+
 import com.rottenpeach.hilos.TareaImportacionMasiva;
 import com.rottenpeach.modelo.Pelicula;
 import com.rottenpeach.modelo.Resena;
@@ -10,28 +11,42 @@ import com.rottenpeach.persistencia.GestorArchivos;
 import com.rottenpeach.persistencia.GestorCatalogoCSV;
 import com.rottenpeach.persistencia.GestorPeliculasRAF;
 import com.rottenpeach.persistencia.GestorResenasRAF;
+import com.rottenpeach.validacion.ValidadorRegex;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Image;
+import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -44,13 +59,16 @@ import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 
 
@@ -59,66 +77,42 @@ import javax.swing.table.DefaultTableModel;
  * @author Alex Pyve
  */
 public class FrmPrincipal extends JFrame{
-/** Colores principales de la interfaz. */
-    private static final Color COLOR_FONDO =
-            new Color(18, 19, 23);
-    private static final Color COLOR_PANEL =
-            new Color(29, 30, 36);
-    private static final Color COLOR_PANEL_CLARO =
-            new Color(38, 39, 46);
-    private static final Color COLOR_TEXTO =
-            new Color(242, 237, 239);
-    private static final Color COLOR_SECUNDARIO =
-            new Color(157, 153, 161);
-    private static final Color COLOR_ACENTO =
-            new Color(238, 143, 183);
-    private static final Color COLOR_ESTRELLA =
-            new Color(81, 211, 139);
 
-    /** Gestor del archivo de películas. */
+   
+    private static final Color COLOR_FONDO = new Color(18, 19, 23);
+    private static final Color COLOR_PANEL = new Color(29, 30, 36);
+    private static final Color COLOR_PANEL_CLARO = new Color(38, 39, 46);
+    private static final Color COLOR_TEXTO = new Color(242, 237, 239);
+    private static final Color COLOR_SECUNDARIO = new Color(157, 153, 161);
+    private static final Color COLOR_ACENTO = new Color(238, 143, 183);
+    private static final Color COLOR_ESTRELLA = new Color(81, 211, 139);
+
     private final GestorPeliculasRAF gestorPeliculas;
-
-    /** Gestor del archivo de reseñas. */
     private final GestorResenasRAF gestorResenas;
-
-    /** Importador y exportador CSV. */
     private final GestorCatalogoCSV gestorCatalogoCSV;
-
-    /** Modelo de la tabla de películas. */
     private final DefaultTableModel modeloTabla;
-
-    /** Tabla conservada para consulta tabular del catálogo. */
     private final JTable tablaPeliculas;
-
-    /** Área que contiene las tarjetas de pósteres. */
     private final JPanel panelGaleria;
-
-    /** Campo de búsqueda. */
     private final JTextField campoBusqueda;
-
-    /** Texto de estado inferior. */
     private final JLabel etiquetaEstado;
-
-    /** Barra de progreso de importación. */
     private final JProgressBar barraProgreso;
-
-    /** Encabezado de la sección actual. */
     private final JLabel etiquetaTituloVista;
 
-    /** Filtro actual de navegación. */
     private String vistaActual;
+    private Pelicula peliculaSeleccionada;
 
-    /**
-     * Crea e inicializa la ventana principal.
-     *
-     * @throws IOException si no se pueden preparar las carpetas o los gestores
-     */
+    private JButton botonMarcarVista;
+    private JButton botonCambiarFavorita;
+    private JButton botonNuevaResena;
+    private JButton botonVerResenas;
+    private JButton botonAbrirTrailer;
+    private JLabel etiquetaSeleccion;
+
     public FrmPrincipal() throws IOException {
         super("Rotten Peach");
 
         GestorArchivos gestorArchivos =
                 new GestorArchivos(new File("RottenPeachData"));
-
         File carpetaDatos = gestorArchivos.getCarpetaRaiz();
 
         gestorPeliculas = new GestorPeliculasRAF(
@@ -161,9 +155,6 @@ public class FrmPrincipal extends JFrame{
         setLocationRelativeTo(null);
     }
 
-    /**
-     * Aplica colores oscuros y tipografía a los componentes principales.
-     */
     private void configurarEstilo() {
         getContentPane().setBackground(COLOR_FONDO);
 
@@ -194,9 +185,6 @@ public class FrmPrincipal extends JFrame{
         panelGaleria.setBackground(COLOR_FONDO);
     }
 
-    /**
-     * Construye la navegación lateral, encabezado, galería y tabla.
-     */
     private void crearInterfaz() {
         setJMenuBar(crearBarraMenu());
 
@@ -244,11 +232,6 @@ public class FrmPrincipal extends JFrame{
         });
     }
 
-    /**
-     * Crea la barra lateral de navegación.
-     *
-     * @return panel de navegación
-     */
     private JPanel crearBarraLateral() {
         JPanel barra = new JPanel();
         barra.setBackground(COLOR_PANEL);
@@ -288,12 +271,6 @@ public class FrmPrincipal extends JFrame{
         return barra;
     }
 
-    /**
-     * Añade un botón de navegación a la barra lateral.
-     *
-     * @param barra panel lateral que recibirá el botón
-     * @param nombre nombre de la sección
-     */
     private void agregarBotonNavegacion(
             JPanel barra,
             final String nombre
@@ -317,11 +294,6 @@ public class FrmPrincipal extends JFrame{
         barra.add(Box.createVerticalStrut(4));
     }
 
-    /**
-     * Crea el encabezado, resumen y pestañas principales.
-     *
-     * @return panel central de la ventana
-     */
     private JPanel crearContenido() {
         JPanel contenido = new JPanel(new BorderLayout(0, 14));
         contenido.setBackground(COLOR_FONDO);
@@ -363,6 +335,10 @@ public class FrmPrincipal extends JFrame{
         encabezado.add(busqueda, BorderLayout.EAST);
 
         JPanel resumen = crearPanelResumen();
+        JPanel parteSuperior = new JPanel(new BorderLayout(0, 10));
+        parteSuperior.setOpaque(false);
+        parteSuperior.add(resumen, BorderLayout.NORTH);
+        parteSuperior.add(crearPanelAcciones(), BorderLayout.SOUTH);
 
         JTabbedPane pestanas = new JTabbedPane();
         pestanas.setBackground(COLOR_FONDO);
@@ -378,14 +354,11 @@ public class FrmPrincipal extends JFrame{
 
         JPanel centro = new JPanel(new BorderLayout(0, 12));
         centro.setOpaque(false);
-        centro.add(resumen, BorderLayout.NORTH);
+        centro.add(parteSuperior, BorderLayout.NORTH);
         centro.add(pestanas, BorderLayout.CENTER);
 
         JPanel pie = new JPanel(new BorderLayout(8, 5));
         pie.setOpaque(false);
-        barraProgreso.setStringPainted(true);
-        barraProgreso.setString("Importación CSV");
-        pie.add(barraProgreso, BorderLayout.NORTH);
         etiquetaEstado.setForeground(COLOR_SECUNDARIO);
         pie.add(etiquetaEstado, BorderLayout.SOUTH);
 
@@ -396,11 +369,62 @@ public class FrmPrincipal extends JFrame{
         return contenido;
     }
 
-    /**
-     * Crea los indicadores resumidos del catálogo.
-     *
-     * @return panel con el total, películas vistas y favoritas
-     */
+    private JPanel crearPanelAcciones() {
+        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 0));
+        acciones.setOpaque(false);
+
+        etiquetaSeleccion = new JLabel("Selecciona una película");
+        etiquetaSeleccion.setForeground(COLOR_SECUNDARIO);
+        acciones.add(etiquetaSeleccion);
+
+        botonMarcarVista = crearBotonAccion("Marcar como vista");
+        botonCambiarFavorita = crearBotonAccion("Añadir a favoritas");
+        botonNuevaResena = crearBotonAccion("Registrar reseña");
+        botonVerResenas = crearBotonAccion("Ver reseñas");
+        botonAbrirTrailer = crearBotonAccion("Ver tráiler");
+
+        botonMarcarVista.addActionListener(evento -> cambiarEstadoVista());
+        botonCambiarFavorita.addActionListener(
+                evento -> cambiarEstadoFavorita()
+        );
+        botonNuevaResena.addActionListener(evento -> escribirResena());
+        botonVerResenas.addActionListener(evento -> verResenas());
+        botonAbrirTrailer.addActionListener(
+                evento -> abrirTrailer(peliculaSeleccionada)
+        );
+
+        botonMarcarVista.setEnabled(false);
+        botonCambiarFavorita.setEnabled(false);
+        botonNuevaResena.setEnabled(false);
+        botonVerResenas.setEnabled(false);
+        botonAbrirTrailer.setEnabled(false);
+
+        acciones.add(botonMarcarVista);
+        acciones.add(botonCambiarFavorita);
+        acciones.add(botonNuevaResena);
+        acciones.add(botonVerResenas);
+        acciones.add(botonAbrirTrailer);
+
+        return acciones;
+    }
+
+    private JButton crearBotonAccion(String texto) {
+        JButton boton = new JButton(texto);
+        boton.setBackground(COLOR_PANEL_CLARO);
+        boton.setForeground(COLOR_TEXTO);
+        boton.setFocusPainted(false);
+        boton.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(
+                                new Color(66, 67, 75)
+                        ),
+                        BorderFactory.createEmptyBorder(6, 9, 6, 9)
+                )
+        );
+        boton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return boton;
+    }
+
     private JPanel crearPanelResumen() {
         JPanel resumen = new JPanel(new GridLayout(1, 3, 10, 0));
         resumen.setOpaque(false);
@@ -413,13 +437,6 @@ public class FrmPrincipal extends JFrame{
         return resumen;
     }
 
-    /**
-     * Crea una tarjeta para un indicador.
-     *
-     * @param titulo nombre del indicador
-     * @param valor valor inicial
-     * @return tarjeta visual
-     */
     private JPanel crearTarjetaResumen(String titulo, String valor) {
         JPanel tarjeta = new JPanel(new BorderLayout(6, 3));
         tarjeta.setBackground(COLOR_PANEL);
@@ -441,11 +458,6 @@ public class FrmPrincipal extends JFrame{
         return tarjeta;
     }
 
-    /**
-     * Construye el menú Archivo.
-     *
-     * @return barra de menú configurada
-     */
     private JMenuBar crearBarraMenu() {
         JMenuBar barra = new JMenuBar();
         JMenu archivo = new JMenu("Archivo");
@@ -468,11 +480,6 @@ public class FrmPrincipal extends JFrame{
         return barra;
     }
 
-    /**
-     * Cambia la sección seleccionada y vuelve a filtrar el catálogo.
-     *
-     * @param nombre nombre de la sección
-     */
     private void cambiarVista(String nombre) {
         vistaActual = nombre;
         etiquetaTituloVista.setText(
@@ -481,9 +488,6 @@ public class FrmPrincipal extends JFrame{
         cargarCatalogo();
     }
 
-    /**
-     * Carga, filtra y muestra los registros en la galería y la tabla.
-     */
     private void cargarCatalogo() {
         try {
             List<Pelicula> todas = gestorPeliculas.listarActivas();
@@ -513,13 +517,6 @@ public class FrmPrincipal extends JFrame{
         }
     }
 
-    /**
-     * Comprueba si una película pertenece a la sección actual.
-     *
-     * @param pelicula película por comprobar
-     * @return true si debe aparecer en la vista
-     * @throws IOException si falla la consulta de reseñas
-     */
     private boolean coincideConVista(Pelicula pelicula)
             throws IOException {
         if ("Diario".equals(vistaActual)) {
@@ -541,17 +538,9 @@ public class FrmPrincipal extends JFrame{
         if ("Descubrir".equals(vistaActual)) {
             return !pelicula.isVista();
         }
-
         return true;
     }
 
-    /**
-     * Comprueba si título, director o género coinciden con la búsqueda.
-     *
-     * @param pelicula película por comprobar
-     * @param filtro texto de búsqueda en minúsculas
-     * @return true si coincide o el filtro está vacío
-     */
     private boolean coincideConBusqueda(
             Pelicula pelicula,
             String filtro
@@ -569,11 +558,6 @@ public class FrmPrincipal extends JFrame{
         return texto.contains(filtro);
     }
 
-    /**
-     * Actualiza las filas de la tabla con las películas visibles.
-     *
-     * @param peliculas registros que se mostrarán
-     */
     private void actualizarTabla(List<Pelicula> peliculas) {
         modeloTabla.setRowCount(0);
 
@@ -591,11 +575,6 @@ public class FrmPrincipal extends JFrame{
         }
     }
 
-    /**
-     * Actualiza las tarjetas de pósteres.
-     *
-     * @param peliculas registros que se mostrarán
-     */
     private void actualizarGaleria(List<Pelicula> peliculas) {
         panelGaleria.removeAll();
 
@@ -617,16 +596,10 @@ public class FrmPrincipal extends JFrame{
         panelGaleria.repaint();
     }
 
-    /**
-     * Crea una tarjeta con póster, título, año, estrellas y director.
-     *
-     * @param pelicula película representada
-     * @return panel de la tarjeta
-     */
     private JPanel crearTarjetaPelicula(final Pelicula pelicula) {
         JPanel tarjeta = new JPanel(new BorderLayout(0, 7));
         tarjeta.setBackground(COLOR_FONDO);
-        tarjeta.setPreferredSize(new Dimension(165, 300));
+        tarjeta.setPreferredSize(new Dimension(165, 318));
         tarjeta.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JLabel poster = new JLabel(
@@ -637,7 +610,7 @@ public class FrmPrincipal extends JFrame{
         poster.setBackground(COLOR_PANEL_CLARO);
         poster.setForeground(COLOR_SECUNDARIO);
         poster.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        poster.setPreferredSize(new Dimension(154, 231));
+        poster.setPreferredSize(new Dimension(154, 210));
         poster.setBorder(
                 BorderFactory.createLineBorder(new Color(56, 57, 65))
         );
@@ -670,33 +643,29 @@ public class FrmPrincipal extends JFrame{
         detalles.add(Box.createVerticalStrut(3));
         detalles.add(estrellas);
         detalles.add(director);
-
         tarjeta.add(detalles, BorderLayout.CENTER);
 
-        tarjeta.addMouseListener(new MouseAdapter() {
+        MouseAdapter selectorTarjeta = new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent evento) {
+                seleccionarPelicula(pelicula);
                 if (evento.getClickCount() == 2) {
                     abrirTrailer(pelicula);
-                } else {
-                    etiquetaEstado.setText(
-                            pelicula.getTitulo()
-                            + " · doble clic para abrir el tráiler"
-                    );
                 }
             }
-        });
+        };
+
+        tarjeta.addMouseListener(selectorTarjeta);
+        poster.addMouseListener(selectorTarjeta);
+        detalles.addMouseListener(selectorTarjeta);
+        titulo.addMouseListener(selectorTarjeta);
+        estrellas.addMouseListener(selectorTarjeta);
+        director.addMouseListener(selectorTarjeta);
 
         cargarImagenPoster(poster, pelicula.getUrlPoster());
         return tarjeta;
     }
 
-    /**
-     * Carga un póster en un hilo separado para no congelar Swing.
-     *
-     * @param etiqueta componente que mostrará la imagen
-     * @param direccion URL o ruta local del póster
-     */
     private void cargarImagenPoster(
             final JLabel etiqueta,
             String direccion
@@ -705,9 +674,8 @@ public class FrmPrincipal extends JFrame{
             return;
         }
 
-        String urlImagen = direccion.trim();
-        urlImagen = urlImagen.replace("/w500/", "/w154/");
-
+        String urlImagen = direccion.trim()
+                .replace("/w500/", "/w154/");
         final String urlFinal = urlImagen;
 
         Thread hiloImagen = new Thread(new Runnable() {
@@ -753,36 +721,17 @@ public class FrmPrincipal extends JFrame{
         hiloImagen.start();
     }
 
-    /**
-     * Crea una cadena de estrellas para el promedio de una película.
-     *
-     * @param calificacion promedio de la película
-     * @return estrellas llenas y vacías
-     */
     private String crearEstrellas(double calificacion) {
         int llenas = (int) Math.round(calificacion);
-
-        if (llenas < 0) {
-            llenas = 0;
-        }
-        if (llenas > 5) {
-            llenas = 5;
-        }
+        llenas = Math.max(0, Math.min(5, llenas));
 
         StringBuilder estrellas = new StringBuilder();
-
         for (int indice = 0; indice < 5; indice++) {
             estrellas.append(indice < llenas ? "★" : "☆");
         }
-
         return estrellas.toString();
     }
 
-    /**
-     * Actualiza los contadores de películas, vistas y favoritas.
-     *
-     * @param peliculas catálogo activo completo
-     */
     private void actualizarResumen(List<Pelicula> peliculas) {
         int vistas = 0;
         int favoritas = 0;
@@ -801,17 +750,10 @@ public class FrmPrincipal extends JFrame{
         actualizarValorResumen("FAVORITAS", favoritas);
     }
 
-    /**
-     * Actualiza el valor de una tarjeta de resumen por su nombre.
-     *
-     * @param nombre nombre de la tarjeta
-     * @param valor número que se mostrará
-     */
     private void actualizarValorResumen(String nombre, int valor) {
         if (getContentPane() == null) {
             return;
         }
-
         actualizarEtiquetaRecursiva(
                 getContentPane(),
                 "resumen-" + nombre,
@@ -819,26 +761,16 @@ public class FrmPrincipal extends JFrame{
         );
     }
 
-    /**
-     * Busca una etiqueta nombrada dentro de un contenedor y actualiza su texto.
-     *
-     * @param contenedor panel que se recorrerá
-     * @param nombre nombre asignado a la etiqueta
-     * @param texto nuevo texto
-     */
     private void actualizarEtiquetaRecursiva(
             java.awt.Container contenedor,
             String nombre,
             String texto
     ) {
-        java.awt.Component[] componentes = contenedor.getComponents();
-
-        for (java.awt.Component componente : componentes) {
+        for (Component componente : contenedor.getComponents()) {
             if (componente instanceof JLabel
                     && nombre.equals(componente.getName())) {
                 ((JLabel) componente).setText(texto);
             }
-
             if (componente instanceof java.awt.Container) {
                 actualizarEtiquetaRecursiva(
                         (java.awt.Container) componente,
@@ -849,32 +781,523 @@ public class FrmPrincipal extends JFrame{
         }
     }
 
-    /**
-     * Actualiza el estado cuando se selecciona una fila de la tabla.
-     */
     private void actualizarEstadoSeleccion() {
         int fila = tablaPeliculas.getSelectedRow();
 
-        if (fila >= 0) {
-            etiquetaEstado.setText(
-                    "Película seleccionada: "
-                    + modeloTabla.getValueAt(fila, 1)
+        if (fila < 0) {
+            seleccionarPelicula(null);
+            return;
+        }
+
+        int id = (Integer) modeloTabla.getValueAt(fila, 0);
+        try {
+            seleccionarPelicula(gestorPeliculas.consultar(id));
+        } catch (IOException excepcion) {
+            mostrarError(
+                    "No se pudo seleccionar la película: "
+                    + excepcion.getMessage()
             );
         }
     }
 
-    /**
-     * Abre el tráiler de la fila seleccionada en el navegador.
-     */
+    private void seleccionarPelicula(Pelicula pelicula) {
+        peliculaSeleccionada = pelicula;
+        boolean seleccionada = pelicula != null;
+
+        botonMarcarVista.setEnabled(seleccionada);
+        botonCambiarFavorita.setEnabled(seleccionada);
+        botonNuevaResena.setEnabled(seleccionada);
+        botonVerResenas.setEnabled(seleccionada);
+        botonAbrirTrailer.setEnabled(seleccionada);
+
+        if (!seleccionada) {
+            etiquetaSeleccion.setText("Selecciona una película");
+            etiquetaEstado.setText("Listo");
+            return;
+        }
+
+        etiquetaSeleccion.setText(pelicula.getTitulo());
+        botonMarcarVista.setText(
+                pelicula.isVista() ? "Mover a Por ver" : "Marcar como vista"
+        );
+        botonCambiarFavorita.setText(
+                pelicula.isFavorita()
+                        ? "Quitar de favoritas"
+                        : "Añadir a favoritas"
+        );
+        etiquetaEstado.setText("Seleccionada: " + pelicula.getTitulo());
+    }
+
+    private void cambiarEstadoVista() {
+        if (peliculaSeleccionada == null) {
+            return;
+        }
+
+        peliculaSeleccionada.setVista(!peliculaSeleccionada.isVista());
+        guardarPeliculaSeleccionada(
+                peliculaSeleccionada.isVista()
+                        ? "Película agregada al Diario."
+                        : "Película movida a Por ver."
+        );
+    }
+
+    private void cambiarEstadoFavorita() {
+        if (peliculaSeleccionada == null) {
+            return;
+        }
+
+        peliculaSeleccionada.setFavorita(!peliculaSeleccionada.isFavorita());
+        guardarPeliculaSeleccionada(
+                peliculaSeleccionada.isFavorita()
+                        ? "Película agregada a Favoritas."
+                        : "Película quitada de Favoritas."
+        );
+    }
+
+    private void guardarPeliculaSeleccionada(String mensaje) {
+        try {
+            if (!gestorPeliculas.modificar(peliculaSeleccionada)) {
+                mostrarError("No se encontró la película para actualizar.");
+                return;
+            }
+
+            peliculaSeleccionada = null;
+            seleccionarPelicula(null);
+            cargarCatalogo();
+            etiquetaEstado.setText(mensaje);
+        } catch (IOException excepcion) {
+            mostrarError(
+                    "No se pudo guardar el cambio: "
+                    + excepcion.getMessage()
+            );
+        }
+    }
+
+    private void escribirResena() {
+        if (peliculaSeleccionada == null) {
+            return;
+        }
+
+        DateTimeFormatter formatoFecha =
+                DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        JTextField fechaVista = new JTextField(
+                LocalDate.now().format(formatoFecha), 12
+        );
+        JComboBox<Integer> puntuacion = new JComboBox<Integer>(
+                new Integer[]{1, 2, 3, 4, 5}
+        );
+
+        JTextArea comentario = new JTextArea(4, 30);
+        comentario.setLineWrap(true);
+        comentario.setWrapStyleWord(true);
+        comentario.setBackground(COLOR_PANEL_CLARO);
+        comentario.setForeground(COLOR_TEXTO);
+        comentario.setCaretColor(COLOR_ACENTO);
+        comentario.setBorder(BorderFactory.createEmptyBorder(6, 7, 6, 7));
+
+        fechaVista.setBackground(COLOR_PANEL_CLARO);
+        fechaVista.setForeground(COLOR_TEXTO);
+        fechaVista.setCaretColor(COLOR_ACENTO);
+        puntuacion.setBackground(COLOR_PANEL_CLARO);
+        puntuacion.setForeground(COLOR_TEXTO);
+
+        JLabel vistaPrevia = new JLabel(
+                "Sin imagen",
+                SwingConstants.CENTER
+        );
+        vistaPrevia.setOpaque(true);
+        vistaPrevia.setBackground(COLOR_PANEL_CLARO);
+        vistaPrevia.setForeground(COLOR_SECUNDARIO);
+        vistaPrevia.setPreferredSize(new Dimension(76, 96));
+        vistaPrevia.setBorder(
+                BorderFactory.createLineBorder(new Color(66, 67, 75))
+        );
+
+        final File[] imagenElegida = new File[1];
+        JButton botonImagen = crearBotonAccion("Adjuntar imagen…");
+        botonImagen.addActionListener(evento -> {
+            JFileChooser selector = new JFileChooser();
+            selector.setDialogTitle("Elegir imagen para la reseña");
+            selector.setFileFilter(new FileNameExtensionFilter(
+                    "Imágenes (JPG, PNG o GIF)",
+                    "jpg", "jpeg", "png", "gif"
+            ));
+
+            if (selector.showOpenDialog(this)
+                    == JFileChooser.APPROVE_OPTION) {
+                File archivo = selector.getSelectedFile();
+
+                try {
+                    java.awt.image.BufferedImage imagen =
+                            ImageIO.read(archivo);
+                    if (imagen == null) {
+                        mostrarError(
+                                "El archivo seleccionado no es una imagen válida."
+                        );
+                        return;
+                    }
+
+                    imagenElegida[0] = archivo;
+                    Image miniatura = imagen.getScaledInstance(
+                            70, 90, Image.SCALE_SMOOTH
+                    );
+                    vistaPrevia.setText("");
+                    vistaPrevia.setIcon(new ImageIcon(miniatura));
+                } catch (IOException excepcion) {
+                    mostrarError(
+                            "No se pudo abrir la imagen: "
+                            + excepcion.getMessage()
+                    );
+                }
+            }
+        });
+
+        JPanel adjunto = new JPanel(
+                new FlowLayout(FlowLayout.LEFT, 8, 0)
+        );
+        adjunto.setOpaque(false);
+        adjunto.add(botonImagen);
+        adjunto.add(vistaPrevia);
+
+        JCheckBox spoilers =
+                new JCheckBox("Esta reseña contiene spoilers");
+        spoilers.setOpaque(false);
+        spoilers.setForeground(COLOR_TEXTO);
+
+        JPanel formulario = new JPanel(new GridBagLayout());
+        formulario.setBackground(COLOR_PANEL);
+        formulario.setBorder(
+                BorderFactory.createEmptyBorder(8, 10, 8, 10)
+        );
+        formulario.setPreferredSize(new Dimension(520, 340));
+
+        agregarCampoResena(
+                formulario, 0, "Fecha en que la viste", fechaVista
+        );
+        agregarCampoResena(formulario, 1, "Calificación", puntuacion);
+
+        JScrollPane scrollComentario = new JScrollPane(comentario);
+        scrollComentario.setPreferredSize(new Dimension(340, 92));
+        agregarCampoResena(
+                formulario, 2, "Tu reseña", scrollComentario
+        );
+        agregarCampoResena(
+                formulario, 3, "Imagen (opcional)", adjunto
+        );
+
+        GridBagConstraints restricciones = new GridBagConstraints();
+        restricciones.gridx = 0;
+        restricciones.gridy = 4;
+        restricciones.gridwidth = 2;
+        restricciones.anchor = GridBagConstraints.WEST;
+        restricciones.insets = new Insets(4, 6, 4, 6);
+        formulario.add(spoilers, restricciones);
+
+        UIManager.put("OptionPane.background", COLOR_PANEL);
+        UIManager.put("Panel.background", COLOR_PANEL);
+        UIManager.put("Button.background", COLOR_PANEL_CLARO);
+        UIManager.put("Button.foreground", COLOR_TEXTO);
+
+        int opcion = JOptionPane.showConfirmDialog(
+                this,
+                formulario,
+                "Registrar película: " + peliculaSeleccionada.getTitulo(),
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        );
+        if (opcion != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        String fecha = fechaVista.getText().trim();
+        try {
+            LocalDate.parse(
+                    fecha,
+                    DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                            .withResolverStyle(ResolverStyle.STRICT)
+            );
+        } catch (java.time.DateTimeException excepcion) {
+            mostrarError(
+                    "La fecha debe existir y usar el formato DD/MM/AAAA."
+            );
+            return;
+        }
+
+        String texto = ValidadorRegex.normalizarEspacios(
+                comentario.getText()
+        );
+        if (!ValidadorRegex.validarTextoObligatorio(
+                texto, Resena.LONGITUD_COMENTARIO)) {
+            mostrarError("Escribe una reseña de hasta 150 caracteres.");
+            return;
+        }
+
+        int estrellas = (Integer) puntuacion.getSelectedItem();
+        String rutaImagen = "";
+
+        try {
+            if (imagenElegida[0] != null) {
+                rutaImagen = guardarImagenResena(imagenElegida[0]);
+            }
+
+            Resena resena = new Resena(
+                    0,
+                    peliculaSeleccionada.getId(),
+                    "Yo",
+                    rutaImagen,
+                    fecha,
+                    estrellas,
+                    texto,
+                    spoilers.isSelected()
+            );
+
+            gestorResenas.agregar(resena);
+            recalcularCalificacion(peliculaSeleccionada);
+            gestorPeliculas.modificar(peliculaSeleccionada);
+
+            String titulo = peliculaSeleccionada.getTitulo();
+            peliculaSeleccionada = null;
+            seleccionarPelicula(null);
+            cargarCatalogo();
+            etiquetaEstado.setText("Registro guardado para " + titulo + ".");
+        } catch (IOException excepcion) {
+            mostrarError(
+                    "No se pudo guardar el registro: "
+                    + excepcion.getMessage()
+            );
+        }
+    }
+
+    private void agregarCampoResena(
+            JPanel formulario,
+            int fila,
+            String nombre,
+            Component campo
+    ) {
+        GridBagConstraints etiqueta = new GridBagConstraints();
+        etiqueta.gridx = 0;
+        etiqueta.gridy = fila;
+        etiqueta.anchor = GridBagConstraints.FIRST_LINE_START;
+        etiqueta.insets = new Insets(5, 6, 5, 10);
+
+        JLabel texto = new JLabel(nombre);
+        texto.setForeground(COLOR_TEXTO);
+        formulario.add(texto, etiqueta);
+
+        GridBagConstraints valor = new GridBagConstraints();
+        valor.gridx = 1;
+        valor.gridy = fila;
+        valor.weightx = 1.0;
+        valor.fill = campo instanceof JScrollPane
+                ? GridBagConstraints.BOTH
+                : GridBagConstraints.HORIZONTAL;
+        valor.anchor = GridBagConstraints.LINE_START;
+        valor.insets = new Insets(4, 4, 4, 6);
+
+        if (campo instanceof JScrollPane) {
+            valor.weighty = 1.0;
+        }
+
+        formulario.add(campo, valor);
+    }
+
+    private String guardarImagenResena(File origen) throws IOException {
+        String nombre = origen.getName();
+        int punto = nombre.lastIndexOf('.');
+        if (punto < 0) {
+            throw new IOException("La imagen debe ser JPG, PNG o GIF.");
+        }
+
+        String extension = nombre.substring(punto + 1)
+                .toLowerCase(Locale.ROOT);
+        if (!extension.equals("jpg")
+                && !extension.equals("jpeg")
+                && !extension.equals("png")
+                && !extension.equals("gif")) {
+            throw new IOException("La imagen debe ser JPG, PNG o GIF.");
+        }
+
+        File carpeta = new File("RottenPeachData", "r");
+        if (!carpeta.exists() && !carpeta.mkdirs()) {
+            throw new IOException("No se pudo crear la carpeta de imágenes.");
+        }
+
+        String nombreGuardado = "img"
+                + Long.toString(System.nanoTime(), 36)
+                + "." + extension;
+        String rutaRelativa = "r/" + nombreGuardado;
+
+        if (rutaRelativa.length() > Resena.LONGITUD_RUTA_IMAGEN) {
+            throw new IOException("La ruta de imagen es demasiado larga.");
+        }
+
+        Files.copy(
+                origen.toPath(),
+                new File(carpeta, nombreGuardado).toPath(),
+                StandardCopyOption.REPLACE_EXISTING
+        );
+
+        return rutaRelativa;
+    }
+
+    private void recalcularCalificacion(Pelicula pelicula)
+            throws IOException {
+        List<Resena> resenas =
+                gestorResenas.listarActivasPorPelicula(
+                        pelicula.getId()
+                );
+
+        int suma = 0;
+        for (Resena resena : resenas) {
+            suma += resena.getPuntuacion();
+        }
+
+        pelicula.setCalificacionPromedio(
+                resenas.isEmpty()
+                        ? 0.0
+                        : (double) suma / resenas.size()
+        );
+    }
+
+    private void verResenas() {
+        if (peliculaSeleccionada == null) {
+            return;
+        }
+
+        try {
+            List<Resena> resenas =
+                    gestorResenas.listarActivasPorPelicula(
+                            peliculaSeleccionada.getId()
+                    );
+
+            if (resenas.isEmpty()) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Todavía no hay reseñas para esta película.",
+                        "Reseñas",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+                return;
+            }
+
+            JPanel lista = new JPanel();
+            lista.setBackground(COLOR_FONDO);
+            lista.setLayout(new BoxLayout(lista, BoxLayout.Y_AXIS));
+
+            for (Resena resena : resenas) {
+                JPanel tarjeta = new JPanel(new BorderLayout(10, 6));
+                tarjeta.setBackground(COLOR_PANEL);
+                tarjeta.setBorder(
+                        BorderFactory.createCompoundBorder(
+                                BorderFactory.createLineBorder(
+                                        COLOR_PANEL_CLARO
+                                ),
+                                BorderFactory.createEmptyBorder(
+                                        10, 12, 10, 12
+                                )
+                        )
+                );
+                tarjeta.setAlignmentX(LEFT_ALIGNMENT);
+
+                JLabel encabezado = new JLabel(
+                        "Vista el " + resena.getFecha()
+                        + "    ·    " + resena.getPuntuacion() + "/5"
+                );
+                encabezado.setForeground(COLOR_ACENTO);
+                encabezado.setFont(
+                        new Font("SansSerif", Font.BOLD, 13)
+                );
+
+                JTextArea texto = new JTextArea(resena.getComentario());
+                texto.setEditable(false);
+                texto.setLineWrap(true);
+                texto.setWrapStyleWord(true);
+                texto.setOpaque(false);
+                texto.setForeground(COLOR_TEXTO);
+                texto.setFont(new Font("SansSerif", Font.PLAIN, 13));
+
+                JPanel contenido = new JPanel(new BorderLayout(0, 6));
+                contenido.setOpaque(false);
+                contenido.add(encabezado, BorderLayout.NORTH);
+                contenido.add(texto, BorderLayout.CENTER);
+
+                if (resena.isContieneSpoilers()) {
+                    JLabel aviso = new JLabel("Contiene spoilers");
+                    aviso.setForeground(COLOR_SECUNDARIO);
+                    contenido.add(aviso, BorderLayout.SOUTH);
+                }
+
+                tarjeta.add(contenido, BorderLayout.CENTER);
+
+                File imagen = resolverImagenResena(
+                        resena.getRutaImagen()
+                );
+                if (imagen != null && imagen.isFile()) {
+                    ImageIcon original =
+                            new ImageIcon(imagen.getAbsolutePath());
+                    Image miniatura = original.getImage().getScaledInstance(
+                            90, 115, Image.SCALE_SMOOTH
+                    );
+                    JLabel etiquetaImagen =
+                            new JLabel(new ImageIcon(miniatura));
+                    etiquetaImagen.setBorder(
+                            BorderFactory.createLineBorder(
+                                    COLOR_PANEL_CLARO
+                            )
+                    );
+                    tarjeta.add(etiquetaImagen, BorderLayout.EAST);
+                }
+
+                lista.add(tarjeta);
+                lista.add(Box.createVerticalStrut(8));
+            }
+
+            JScrollPane scroll = new JScrollPane(lista);
+            scroll.setPreferredSize(new Dimension(560, 390));
+            scroll.getViewport().setBackground(COLOR_FONDO);
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    scroll,
+                    "Diario y reseñas: "
+                    + peliculaSeleccionada.getTitulo(),
+                    JOptionPane.PLAIN_MESSAGE
+            );
+        } catch (IOException excepcion) {
+            mostrarError(
+                    "No se pudieron cargar las reseñas: "
+                    + excepcion.getMessage()
+            );
+        }
+    }
+
+    private File resolverImagenResena(String ruta) throws IOException {
+        if (ruta == null || ruta.trim().isEmpty()) {
+            return null;
+        }
+
+        File carpetaDatos =
+                new File("RottenPeachData").getCanonicalFile();
+        File imagen = new File(
+                carpetaDatos,
+                ruta.replace('/', File.separatorChar)
+        ).getCanonicalFile();
+
+        String prefijo = carpetaDatos.getPath() + File.separator;
+        if (!imagen.getPath().startsWith(prefijo)) {
+            return null;
+        }
+
+        return imagen;
+    }
+
     private void abrirTrailerDeFilaSeleccionada() {
         int fila = tablaPeliculas.getSelectedRow();
-
         if (fila < 0) {
             return;
         }
 
         int id = (Integer) modeloTabla.getValueAt(fila, 0);
-
         try {
             abrirTrailer(gestorPeliculas.consultar(id));
         } catch (IOException excepcion) {
@@ -885,11 +1308,6 @@ public class FrmPrincipal extends JFrame{
         }
     }
 
-    /**
-     * Abre la URL del tráiler de una película.
-     *
-     * @param pelicula película cuyo tráiler se abrirá
-     */
     private void abrirTrailer(Pelicula pelicula) {
         if (pelicula == null
                 || pelicula.getUrlTrailer() == null
@@ -921,9 +1339,6 @@ public class FrmPrincipal extends JFrame{
         }
     }
 
-    /**
-     * Permite seleccionar un CSV e iniciar su importación en segundo plano.
-     */
     private void importarCatalogo() {
         JFileChooser selector = new JFileChooser();
         selector.setDialogTitle("Seleccionar catalogo_base.csv");
@@ -961,9 +1376,6 @@ public class FrmPrincipal extends JFrame{
         hilo.start();
     }
 
-    /**
-     * Permite elegir destino y exportar el catálogo como reporte de texto.
-     */
     private void exportarReporte() {
         JFileChooser selector = new JFileChooser();
         selector.setDialogTitle("Guardar reporte de Rotten Peach");
@@ -993,12 +1405,6 @@ public class FrmPrincipal extends JFrame{
         }
     }
 
-    /**
-     * Escapa caracteres que pueden afectar el HTML de las etiquetas Swing.
-     *
-     * @param texto texto por escapar
-     * @return texto con caracteres HTML escapados
-     */
     private String escaparHtml(String texto) {
         return texto
                 .replace("&", "&amp;")
@@ -1006,11 +1412,6 @@ public class FrmPrincipal extends JFrame{
                 .replace(">", "&gt;");
     }
 
-    /**
-     * Muestra un error en un cuadro de diálogo.
-     *
-     * @param mensaje texto que se mostrará al usuario
-     */
     private void mostrarError(String mensaje) {
         JOptionPane.showMessageDialog(
                 this,
@@ -1020,11 +1421,6 @@ public class FrmPrincipal extends JFrame{
         );
     }
 
-    /**
-     * Inicia Rotten Peach en el hilo de eventos de Swing.
-     *
-     * @param argumentos argumentos de línea de comandos
-     */
     public static void main(String[] argumentos) {
         SwingUtilities.invokeLater(new Runnable() {
             @Override
